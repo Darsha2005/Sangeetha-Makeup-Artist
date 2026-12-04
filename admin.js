@@ -1,0 +1,21 @@
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import {getFirestore,collection,addDoc,getDocs,doc,updateDoc,deleteDoc,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import {getStorage,ref,uploadBytes,getDownloadURL,deleteObject} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-storage.js";
+import {firebaseConfig} from "./firebase-config.js";
+const ready=firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID";
+const $=id=>document.getElementById(id);let auth,db,storage,cache={gallery:[],packages:[],reviews:[],enquiries:[]};
+if(ready){const app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);storage=getStorage(app);}else{$("loginStatus").textContent="Setup required: add Firebase web config in firebase-config.js first.";$("loginForm").querySelector("button").disabled=true;}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);}catch(err){$("loginStatus").textContent=err.message;}});
+$("logout").addEventListener("click",()=>signOut(auth));
+if(ready){onAuthStateChanged(auth,user=>{$("loginPanel").hidden=!!user;$("appPanel").hidden=!user;if(user){$("who").textContent=`Signed in: ${user.email}`;refreshAll();}});}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.hidden=x.id!==b.dataset.tab+"Tab");});
+async function all(name){const s=await getDocs(query(collection(db,name),orderBy("createdAt","desc")));return s.docs.map(d=>({id:d.id,...d.data()}));}
+async function refreshAll(){for(const n of ["gallery","packages","reviews","enquiries"]){try{cache[n]=await all(n);render(n);}catch(e){console.warn(e);}}}
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function render(n){const el=$(n+"List");if(!el)return;const arr=cache[n]||[];if(!arr.length){el.innerHTML='<p class="hint">No items yet.</p>';return;}el.innerHTML=arr.map(x=>`<div class="item">${n==="gallery"?`<img src="${safe(x.imageUrl)}" alt="">`:""}<div class="grow"><b>${safe(x.title||x.name||x.event||"Enquiry")}</b><small>${safe(x.price||x.category||x.date||x.phone||x.text||x.status||"")}</small></div>${n!=="enquiries"?`<div class="item-actions"><button data-edit="${x.id}">Edit</button><button class="delete" data-delete="${x.id}">Delete</button></div>`:`<div>${safe(x.location||"")}</div>`}</div>`).join("");el.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>fill(n,arr.find(x=>x.id===b.dataset.edit)));el.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>remove(n,b.dataset.delete));}
+function fill(n,x){const f=$(n+"Form");for(const [k,v] of Object.entries(x))if(f.elements[k])f.elements[k].value=v??"";window.scrollTo({top:0,behavior:"smooth"});}
+async function remove(n,id){if(!confirm("Delete this item?"))return;await deleteDoc(doc(db,n,id));await refreshAll();}
+async function saveForm(n,e){e.preventDefault();const f=e.currentTarget,fd=new FormData(f),data={};for(const [k,v] of fd.entries())if(k!=="file"&&k!=="id")data[k]=v;const id=fd.get("id");if(n==="gallery"){const file=f.elements.file.files[0];if(file){if(file.size>8*1024*1024){alert("Please choose an image under 8 MB.");return;}const path=`gallery/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const r=ref(storage,path);await uploadBytes(r,file);data.imageUrl=await getDownloadURL(r);data.storagePath=path;}if(!data.imageUrl){alert("Upload a photo or provide an image URL.");return;}}
+data.createdAt=serverTimestamp();if(id)await updateDoc(doc(db,n,id),data);else await addDoc(collection(db,n),data);f.reset();f.elements.id.value="";await refreshAll();}
+["gallery","packages","reviews"].forEach(n=>$(n+"Form").addEventListener("submit",e=>saveForm(n,e).catch(err=>alert(err.message))));
