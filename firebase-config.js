@@ -1,4 +1,4 @@
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyCn7ZaITYOZVIsfuJ3bS0RD1tiCqS0Bqlc",
   authDomain: "sangeetha-makeup-artist.firebaseapp.com",
   projectId: "sangeetha-makeup-artist",
