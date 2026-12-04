@@ -6,7 +6,7 @@ import {firebaseConfig} from "./firebase-config.js";
 const ready=firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID";
 const $=id=>document.getElementById(id);let auth,db,storage,cache={gallery:[],packages:[],reviews:[],enquiries:[]};
 if(ready){const app=initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);storage=getStorage(app);}else{$("loginStatus").textContent="Setup required: add Firebase web config in firebase-config.js first.";$("loginForm").querySelector("button").disabled=true;}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);}catch(err){$("loginStatus").textContent=err.message;}});
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);}catch(err){$("loginStatus").textContent = `${err.code}: ${err.message}`;
 $("logout").addEventListener("click",()=>signOut(auth));
 if(ready){onAuthStateChanged(auth,user=>{$("loginPanel").hidden=!!user;$("appPanel").hidden=!user;if(user){$("who").textContent=`Signed in: ${user.email}`;refreshAll();}});}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tab").forEach(x=>x.hidden=x.id!==b.dataset.tab+"Tab");});
